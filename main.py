@@ -18,7 +18,14 @@ def next_boundary(t, disease_introduced):
     return min(c for c in candidates if c > t)
 
 
-def run_simulation(max_days = 100):
+def run_simulation(max_days = 100, output_filepath=''):
+
+    # ARGUMENTS: 
+    # - max_days : number of days the simulation will run for before it stops
+    # - output_filepath : If null or empty, ignored. Otherwise, write all the data from the sim to this file path. WILL OVERWRITE FILES.
+    #   Data is written in a csv format as:
+    #   t,S,V,Ec,Ef,Ic,If,M,N,Fsq,Fsh,Feq,Feh,Fiq1,Fih1,Fiq2,Fih2
+    #   with each row being a run of the simulation.
 
     # ==== SET UP COMPARTMENTS: ====
 
@@ -231,50 +238,59 @@ def run_simulation(max_days = 100):
         times.append(t)
         host_compartments.append([S, V, Ec, Ef, Ic, If, M, N])
         vector_compartments.append([Fsq, Fsh, Feq, Feh, Fiq1, Fih1, Fiq2, Fih2])
-        
+
+    # export data to csv:
+    if output_filepath != None and output_filepath != '':
+        with open(output_filepath, "w", encoding="utf-8") as f:
+            for i in range(0,len(times)):
+                t = times[i]
+                S, V, Ec, Ef, Ic, If, M, N = host_compartments[i]
+                Fsq, Fsh, Feq, Feh, Fiq1, Fih1, Fiq2, Fih2 = vector_compartments[i]
+                f.write(f"{t},{S},{V},{Ec},{Ef},{Ic},{If},{M},{N},{Fsq},{Fsh},{Feq},{Feh},{Fiq1},{Fih1},{Fiq2},{Fih2}\n")
+
     return times, host_compartments, vector_compartments
 
 # === PLOT ===
 
-# RUN SIMULATIONS:
-sim_length = 365*11
-iterations = 50
-Ns = []
-timess = []
-for i in range(0, iterations):
-    times, host_compartments, vector_compartments = run_simulation(sim_length)
-    host_compartments = np.array(host_compartments)
-    Ns.append(host_compartments[:, 7])
-    timess.append(times)
-    print(f" {i} / {iterations} complete")
+# # RUN SIMULATIONS:
+# sim_length = 365*11
+# iterations = 50
+# Ns = []
+# timess = []
+# for i in range(0, iterations):
+#     times, host_compartments, vector_compartments = run_simulation(sim_length)
+#     host_compartments = np.array(host_compartments)
+#     Ns.append(host_compartments[:, 7])
+#     timess.append(times)
+#     print(f" {i} / {iterations} complete")
 
 
-# CREATE AN AVERAGED LINE OF ALL THE SIMULATIONS:
-# based on: https://www.mathworks.com/matlabcentral/answers/1463604-plotting-an-average-of-multiple-time-series-of-different-length
+# # CREATE AN AVERAGED LINE OF ALL THE SIMULATIONS:
+# # based on: https://www.mathworks.com/matlabcentral/answers/1463604-plotting-an-average-of-multiple-time-series-of-different-length
 
-# create a normalized time x axis:
-resolution = 10 # for the averaged plot, how many data points should be captured per day
-common_time_length = resolution*sim_length
-common_time = np.linspace(0, sim_length, common_time_length)
+# # create a normalized time x axis:
+# resolution = 10 # for the averaged plot, how many data points should be captured per day
+# common_time_length = resolution*sim_length
+# common_time = np.linspace(0, sim_length, common_time_length)
 
-# map all the simulation data onto the normalized time and find the mean of these:
-interpolated_Ns_sum = np.zeros(common_time_length)
-for i in range(0, iterations):
-    result = np.interp(common_time, timess[i], Ns[i])
-    interpolated_Ns_sum += result
+# # map all the simulation data onto the normalized time and find the mean of these:
+# interpolated_Ns_sum = np.zeros(common_time_length)
+# for i in range(0, iterations):
+#     result = np.interp(common_time, timess[i], Ns[i])
+#     interpolated_Ns_sum += result
 
-mean_Ns = interpolated_Ns_sum / iterations
+# mean_Ns = interpolated_Ns_sum / iterations
 
 
-# PLOT RESULTS:
-for i in range(0, len(Ns)):
-    plt.plot(timess[i], Ns[i]/200, color='red', alpha=0.2)
-plt.title(f'Mean Proportion of Original Host Population Alive (with {iterations} iterations of simulation)')
-plt.plot(common_time, mean_Ns/200, color='black', label='average')
-plt.legend()
-plt.xlabel('Time (days)')
-plt.ylabel('Proportion of original population alive')
-plt.show()
+# # PLOT RESULTS:
+# for i in range(0, len(Ns)):
+#     plt.plot(timess[i], Ns[i]/200, color='red', alpha=0.2)
+# plt.title(f'Mean Proportion of Original Host Population Alive (with {iterations} iterations of simulation)')
+# plt.plot(common_time, mean_Ns/200, color='black', label='average')
+# plt.legend()
+# plt.xlabel('Time (days)')
+# plt.ylabel('Proportion of original population alive')
+# plt.show()
 
 
 
