@@ -1,34 +1,38 @@
-from main import *
-import re
+import os
+import numpy as np
+import matplotlib.pyplot as plt
 
+from main import run_simulation
+from parameters import disease_arrival_year
 
-iterations = 2
-sim_length = 500
+iterations = 10
+sim_length = 365 * (disease_arrival_year + 10)  # h years proactive + 10 years of disease 
+N0 = 200  # initial host population
 
-# RUN SIMS:
+T_COL, N_COL = 0, 8
 
-for i in range(0, iterations):
+os.makedirs("./data_output", exist_ok=True)
+
+# RUN SIMS
+for i in range(iterations):
     run_simulation(sim_length, f"./data_output/run_{i}.csv")
+    print(f"{i + 1}/{iterations} runs complete")
 
+# GRAPH OUTPUTS (all runs on one figure, plus the mean)
+common_t = np.linspace(0, sim_length, 10 * sim_length)
+N_sum = np.zeros_like(common_t)
 
-# GRAPH OUTPUTS:
+for i in range(iterations):
+    data = np.loadtxt(f"./data_output/run_{i}.csv", delimiter=",", ndmin=2)
+    t = np.concatenate(([0.0], data[:, T_COL]))   # prepend the initial state
+    N = np.concatenate(([N0], data[:, N_COL]))
+    plt.plot(t, N / N0, color="red", alpha=0.2)
+    N_sum += np.interp(common_t, t, N)            # holds last value if a run ended early (e.g. extinction)
 
-for i in range(0, iterations):
-    with open(f"./data_output/run_{i}.csv", "r", encoding="utf-8") as file:
-        # in order: t, S, V, Ec, Ef, Ic,If,M,N,Fsq,Fsh,Feq,Feh,Fiq1,Fih1,Fiq2,Fih2
-        data = []
-        for line in file:
-            array = re.split(',', line.rstrip())
-            for j in range(0, len(array)):
-                array[j] = float(array[j])
-            data.append(array)
-        data = np.array(data) 
-
-        plt.plot(data[:, 0], data[:, 7]/200, color='red')
-        plt.title(f'Run {i}: Proportion of Original Host Population Alive')
-        plt.xlabel('Time (days)')
-        plt.ylabel('Proportion of original population alive')
-        plt.show()
-
-
-
+plt.plot(common_t, N_sum / iterations / N0, color="black", label="mean")
+plt.axhline(1.0, color="magenta", linestyle="-.", linewidth=1)  # starting population reference, like the paper
+plt.title(f"Proportion of N0 alive ({iterations} stochastic runs)")
+plt.xlabel("Time (days)")
+plt.ylabel("Proportion of N0 alive")
+plt.legend()
+plt.show()

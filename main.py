@@ -18,7 +18,7 @@ def next_boundary(t, disease_introduced):
     return min(c for c in candidates if c > t)
 
 
-def run_simulation(max_days = 100, output_filepath=''):
+def run_simulation(max_days=100, output_filepath='', record_interval=None):
 
     # ARGUMENTS: 
     # - max_days : number of days the simulation will run for before it stops
@@ -56,6 +56,13 @@ def run_simulation(max_days = 100, output_filepath=''):
     vector_compartments = []
     host_compartments = []
     times = []
+
+    record_k = 0  # index of the next grid time
+
+    def record(at_time):
+        times.append(at_time)
+        host_compartments.append([S, V, Ec, Ef, Ic, If, M, S + Ef + Ec + V + If + Ic])
+        vector_compartments.append([Fsq, Fsh, Feq, Feh, Fiq1, Fih1, Fiq2, Fih2])
 
     new_pups_born = 0
     females_before_birth_phase = 0
@@ -191,10 +198,17 @@ def run_simulation(max_days = 100, output_filepath=''):
         
         # ==== UPDATE TIME BASED ON a0: ====
         
-        dt = np.random.exponential(1 / a0) # numpy takes the scale = 1/rate
+        dt = np.random.exponential(1 / a0)
         t_boundary = next_boundary(t, disease_introduced)
+        t_next = min(t + dt, t_boundary)
+
+        if record_interval is not None:
+            # the state is constant on [t, t_next), so log every grid time in that window
+            while record_k * record_interval < t_next and record_k * record_interval <= max_days:
+                record(record_k * record_interval)
+                record_k += 1
+
         if t + dt >= t_boundary:
-            # a scheduled event comes before the next random event
             t = t_boundary
             continue
         t += dt
@@ -234,11 +248,15 @@ def run_simulation(max_days = 100, output_filepath=''):
         else:
             raise Exception(f"ERROR: Event name DNE in vector or host list: {chosen_event}.")
 
-        N = S + Ef + Ec + V + If + Ic #recompute after update
-        times.append(t)
-        host_compartments.append([S, V, Ec, Ef, Ic, If, M, N])
-        vector_compartments.append([Fsq, Fsh, Feq, Feh, Fiq1, Fih1, Fiq2, Fih2])
+        if record_interval is None:
+            record(t)
 
+    if record_interval is not None:
+        # run ended early: hold final state for the rest of grid
+        while record_k * record_interval <= max_days:
+            record(record_k * record_interval)
+            record_k += 1
+        
     # export data to csv:
     if output_filepath != None and output_filepath != '':
         with open(output_filepath, "w", encoding="utf-8") as f:
@@ -247,6 +265,7 @@ def run_simulation(max_days = 100, output_filepath=''):
                 S, V, Ec, Ef, Ic, If, M, N = host_compartments[i]
                 Fsq, Fsh, Feq, Feh, Fiq1, Fih1, Fiq2, Fih2 = vector_compartments[i]
                 f.write(f"{t},{S},{V},{Ec},{Ef},{Ic},{If},{M},{N},{Fsq},{Fsh},{Feq},{Feh},{Fiq1},{Fih1},{Fiq2},{Fih2}\n")
+
 
     return times, host_compartments, vector_compartments
 
